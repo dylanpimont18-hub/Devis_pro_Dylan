@@ -21,9 +21,9 @@ const app = {
     data: {
         catalog: JSON.parse(localStorage.getItem('painter_catalog')) || defaultCatalog,
         quotes: JSON.parse(localStorage.getItem('painter_history')) || [],
-        profile: JSON.parse(localStorage.getItem('painter_profile')) || { name: "", phone: "", email: "", details: "" }
+        profile: JSON.parse(localStorage.getItem('painter_profile')) || { name: "", phone: "", email: "", details: "", monthlyGoal: 5000 }
     },
-    currentQuote: { id: null, client: "", clientPhone: "", address: "", tva: 10, rooms: [], discount: 0, showDownPayment: false, date: null },
+    currentQuote: { id: null, client: "", clientPhone: "", address: "", tva: 10, rooms: [], discount: 0, showDownPayment: false, date: null, expenses: [] },
     editingRoomIndex: null,
     editingCatalogId: null,
 
@@ -31,6 +31,15 @@ const app = {
         this.renderHistory();
         this.renderCatalogList();
         this.loadProfile();
+        
+        // Mode sombre
+        if(localStorage.getItem('painter_theme') === 'dark') {
+            document.body.classList.add('dark-mode');
+        }
+        this.updateDarkModeLabel();
+
+        // Dashboard
+        this.renderDashboard();
     },
 
     toast(msg, type = 'info') {
@@ -55,6 +64,130 @@ const app = {
         const navBtn = document.getElementById(`btn-nav-${viewId}`);
         if(navBtn) navBtn.classList.add('active');
         window.scrollTo(0,0);
+        
+        if(viewId === 'dashboard') this.renderDashboard();
+    },
+
+    // --- NAVIGATION GPS ---
+    openGPS() {
+        const addr = document.getElementById('clientAddress').value;
+        if(!addr) return this.toast("L'adresse est vide", "info");
+        // Ouvre Google Maps avec l'adresse
+        const encoded = encodeURIComponent(addr);
+        window.open(`https://www.google.com/maps/search/?api=1&query=${encoded}`, '_blank');
+    },
+
+    // --- DASHBOARD CA ---
+    renderDashboard() {
+        const div = document.getElementById('dashboard-stats');
+        if(!div) return;
+
+        // Calcul du CA du mois en cours
+        const now = new Date();
+        const currentMonth = now.getMonth();
+        const currentYear = now.getFullYear();
+
+        let totalMonth = 0;
+        this.data.quotes.forEach(q => {
+            // On parse la date du devis (format JJ/MM/AAAA ou JJ/MM/YYYY)
+            if(q.date) {
+                const parts = q.date.split('/');
+                if(parts.length === 3) {
+                    const qDate = new Date(parts[2], parts[1]-1, parts[0]);
+                    if(qDate.getMonth() === currentMonth && qDate.getFullYear() === currentYear) {
+                        totalMonth += parseFloat(q.price) || 0;
+                    }
+                }
+            }
+        });
+
+        const goal = parseFloat(this.data.profile.monthlyGoal) || 5000;
+        const percent = Math.min(100, (totalMonth / goal) * 100);
+
+        div.innerHTML = `
+            <div class="card" style="background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color:white; border:none;">
+                <div style="font-size:0.9rem; opacity:0.8; margin-bottom:5px;">CHIFFRE D'AFFAIRES DU MOIS</div>
+                <div style="font-size:2.5rem; font-weight:800; margin-bottom:10px;">${totalMonth.toFixed(0)} €</div>
+                
+                <div style="background:rgba(255,255,255,0.2); height:10px; border-radius:10px; overflow:hidden;">
+                    <div style="width:${percent}%; height:100%; background: #10B981; transition: width 1s;"></div>
+                </div>
+                <div style="display:flex; justify-content:space-between; margin-top:5px; font-size:0.8rem; opacity:0.9;">
+                    <span>0 €</span>
+                    <span>Objectif : ${goal} €</span>
+                </div>
+            </div>
+        `;
+    },
+
+    // --- MODE SOMBRE ---
+    toggleDarkMode() {
+        document.body.classList.toggle('dark-mode');
+        const isDark = document.body.classList.contains('dark-mode');
+        localStorage.setItem('painter_theme', isDark ? 'dark' : 'light');
+        this.updateDarkModeLabel();
+    },
+
+    updateDarkModeLabel() {
+        const lbl = document.getElementById('lbl-dark-mode');
+        if(lbl) {
+            const isDark = document.body.classList.contains('dark-mode');
+            lbl.innerText = isDark ? "Mode Sombre" : "Mode Clair";
+        }
+    },
+
+    // --- FRAIS & MARGE ---
+    addExpense() {
+        const name = document.getElementById('expenseName').value;
+        const cost = parseFloat(document.getElementById('expenseCost').value);
+        if(!name || !cost) return this.toast("Remplir nom et prix", "info");
+
+        if(!this.currentQuote.expenses) this.currentQuote.expenses = [];
+        this.currentQuote.expenses.push({ name, cost });
+        
+        document.getElementById('expenseName').value = "";
+        document.getElementById('expenseCost').value = "";
+        
+        this.renderExpenses();
+    },
+
+    deleteExpense(index) {
+        if(this.currentQuote.expenses) {
+            this.currentQuote.expenses.splice(index, 1);
+            this.renderExpenses();
+        }
+    },
+
+    renderExpenses() {
+        const list = document.getElementById('expenses-list');
+        const display = document.getElementById('margin-display');
+        if(!list) return;
+
+        const expenses = this.currentQuote.expenses || [];
+        let totalExpenses = 0;
+
+        list.innerHTML = expenses.map((ex, i) => {
+            totalExpenses += ex.cost;
+            return `
+                <div style="display:flex; justify-content:space-between; padding:5px; border-bottom:1px dashed #eee; font-size:0.9rem;">
+                    <span>${ex.name}</span>
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <span style="font-weight:bold; color:#F59E0B">-${ex.cost} €</span>
+                        <i onclick="app.deleteExpense(${i})" class="fas fa-trash" style="color:#EF4444; cursor:pointer; font-size:0.8rem;"></i>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        if(expenses.length === 0) list.innerHTML = "<div style='color:#999; font-style:italic; font-size:0.8rem;'>Aucun frais ajouté</div>";
+
+        // Calcul Marge
+        const t = this.getTotals();
+        const margin = t.finalHT - totalExpenses;
+        display.innerText = `Marge estimée : ${margin.toFixed(2)} € (HT)`;
+        
+        if(margin < 0) display.style.color = "#EF4444";
+        else display.style.color = "#10B981";
     },
 
     formatPhone(tel) {
@@ -68,6 +201,7 @@ const app = {
         document.getElementById('companyPhone').value = this.data.profile.phone || "";
         document.getElementById('companyEmail').value = this.data.profile.email || "";
         document.getElementById('companyDetails').value = this.data.profile.details || "";
+        document.getElementById('monthlyGoal').value = this.data.profile.monthlyGoal || 5000;
     },
 
     saveProfile() {
@@ -75,14 +209,16 @@ const app = {
             name: document.getElementById('companyName').value,
             phone: document.getElementById('companyPhone').value,
             email: document.getElementById('companyEmail').value,
-            details: document.getElementById('companyDetails').value
+            details: document.getElementById('companyDetails').value,
+            monthlyGoal: parseFloat(document.getElementById('monthlyGoal').value) || 5000
         };
         localStorage.setItem('painter_profile', JSON.stringify(this.data.profile));
+        this.renderDashboard(); // Update objectif
         this.toast("Profil enregistré !", "success");
     },
 
     startNewQuote() {
-        this.currentQuote = { id: null, client: "", clientPhone: "", address: "", tva: 10, rooms: [], discount: 0, showDownPayment: false, date: null };
+        this.currentQuote = { id: null, client: "", clientPhone: "", address: "", tva: 10, rooms: [], discount: 0, showDownPayment: false, date: null, expenses: [] };
         document.getElementById('clientName').value = "";
         document.getElementById('clientPhone').value = "";
         document.getElementById('clientAddress').value = "";
@@ -102,6 +238,7 @@ const app = {
         if (!quoteToLoad.rooms) { this.toast("Devis trop ancien.", "info"); return; }
         
         this.currentQuote = JSON.parse(JSON.stringify(quoteToLoad));
+        if(!this.currentQuote.expenses) this.currentQuote.expenses = [];
         
         document.getElementById('clientName').value = this.currentQuote.client;
         document.getElementById('clientPhone').value = this.currentQuote.clientPhone || "";
@@ -127,6 +264,7 @@ const app = {
             this.data.quotes.unshift(copy);
             localStorage.setItem('painter_history', JSON.stringify(this.data.quotes));
             this.renderHistory();
+            this.renderDashboard(); // Update dashboard
             this.toast("Devis dupliqué !", "success");
         }
     },
@@ -136,6 +274,7 @@ const app = {
             this.data.quotes = this.data.quotes.filter(q => q.id !== id);
             localStorage.setItem('painter_history', JSON.stringify(this.data.quotes));
             this.renderHistory();
+            this.renderDashboard(); // Update dashboard
             this.toast("Devis supprimé !", "success");
         }
     },
@@ -159,16 +298,13 @@ const app = {
         this.currentQuote.showDownPayment = isChecked;
     },
 
-    // --- CALCULS SURFACES ---
     getSurfaceTotals() {
         let totalWalls = 0;
         let totalCeiling = 0; 
-        
         this.currentQuote.rooms.forEach(room => {
             const L = parseFloat(room.dims.L) || 0;
             const l = parseFloat(room.dims.l) || 0;
             const H = parseFloat(room.dims.H) || 0;
-            
             totalCeiling += (L * l);
             totalWalls += ((L + l) * 2 * H);
         });
@@ -179,8 +315,6 @@ const app = {
         const t = this.getSurfaceTotals();
         const container = document.getElementById('surface-stats-container');
         if(!container) return;
-
-        // Estimation : 1L couvre environ 12m² (monocouche)
         const paintWalls = (t.walls / 12).toFixed(1);
         const paintCeiling = (t.ceiling / 12).toFixed(1);
 
@@ -203,12 +337,12 @@ const app = {
     goToSummary() {
         if(this.currentQuote.rooms.length === 0) return this.toast("Ajoutez au moins une pièce.", "info");
         document.getElementById('globalDiscountInput').value = this.currentQuote.discount || "";
-        
         document.getElementById('acompte-checkbox').checked = this.currentQuote.showDownPayment || false;
 
         this.renderSummaryList();
         this.updateSummaryTotals();
         this.renderSurfaceSummary(); 
+        this.renderExpenses(); // Afficher les frais
         this.nav('summary');
     },
 
@@ -262,11 +396,13 @@ const app = {
         else item.total = item.price * (1 - (item.discountPercent || 0)/100) * item.qty;
         this.renderSummaryList();
         this.updateSummaryTotals();
+        this.renderExpenses(); // Recalculer la marge
     },
 
     updateGlobalDiscount(val) {
         this.currentQuote.discount = parseFloat(val) || 0;
         this.updateSummaryTotals();
+        this.renderExpenses();
     },
 
     updateSummaryTotals() {
@@ -275,7 +411,6 @@ const app = {
         if(el) el.innerText = `${t.ttc.toFixed(2)} €`;
     },
 
-    // --- GESTION PHOTOS ---
     compressImage(file, callback) {
         const reader = new FileReader();
         reader.readAsDataURL(file);
@@ -388,8 +523,18 @@ const app = {
             if(!grouped[cat]) grouped[cat] = [];
             grouped[cat].push(item);
         });
+
+        // ORDRE LOGIQUE
+        const customOrder = ["Préparation", "Enduits", "Peinture", "Menuiseries", "Sols", "Divers"];
+
         let html = "";
-        Object.keys(grouped).sort().forEach(cat => {
+        Object.keys(grouped).sort((a, b) => {
+            let indexA = customOrder.indexOf(a);
+            let indexB = customOrder.indexOf(b);
+            if (indexA === -1) indexA = 999;
+            if (indexB === -1) indexB = 999;
+            return indexA - indexB;
+        }).forEach(cat => {
             html += `<div class="cat-header">${cat}</div>`;
             html += grouped[cat].map(item => `
                 <div id="card-${item.id}" class="catalog-card" onclick="app.handleCardClick(${item.id})">
@@ -513,7 +658,7 @@ const app = {
             dims: { L: document.getElementById('dimL').value, l: document.getElementById('diml').value, H: document.getElementById('dimH').value },
             coeff: coeff,
             items: items,
-            photos: [...tempRoomPhotos] // Sauvegarde des photos
+            photos: [...tempRoomPhotos] 
         };
         if(this.editingRoomIndex !== null) this.currentQuote.rooms[this.editingRoomIndex] = roomData;
         else this.currentQuote.rooms.push(roomData);
@@ -589,6 +734,7 @@ const app = {
             rooms: this.currentQuote.rooms,
             discount: t.discountPercent,
             showDownPayment: this.currentQuote.showDownPayment,
+            expenses: this.currentQuote.expenses,
             price: t.ttc.toFixed(2),
             date: this.currentQuote.date || new Date().toLocaleDateString()
         };
@@ -602,11 +748,11 @@ const app = {
 
         localStorage.setItem('painter_history', JSON.stringify(this.data.quotes));
         this.renderHistory();
+        this.renderDashboard();
         this.currentQuote = quoteToSave;
         this.previewPDF();
     },
 
-    // --- PDF GENERATION UPDATED ---
     createPDFDoc() {
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF();
@@ -654,7 +800,6 @@ const app = {
             doc.text(room.name.toUpperCase(), 22, y);
             y += 8;
 
-            // --- GESTION PHOTOS ---
             if(room.photos && room.photos.length > 0) {
                 const imgW = 30; 
                 const imgH = 20;
@@ -712,7 +857,6 @@ const app = {
         doc.setTextColor(255, 255, 255); doc.setFontSize(12); doc.setFont("helvetica", "bold");
         doc.text(`NET À PAYER : ${ttc.toFixed(2)} E`, 185, y+1, null, null, "right");
 
-        // --- ACOMPTE ---
         if(this.currentQuote.showDownPayment) {
             y += 12;
             const acompte = ttc * 0.30;

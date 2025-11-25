@@ -25,6 +25,54 @@ body {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    transition: background-color 0.3s, color 0.3s;
+}
+
+/* --- MODE SOMBRE --- */
+body.dark-mode {
+    --bg-body: #0F172A;
+    --bg-card: #1E293B;
+    --text-main: #F1F5F9;
+    --text-light: #94A3B8;
+    --border: #334155;
+}
+
+body.dark-mode input, 
+body.dark-mode select, 
+body.dark-mode textarea {
+    background-color: #0F172A;
+    color: #F1F5F9;
+    border-color: #334155;
+}
+
+body.dark-mode .list-item,
+body.dark-mode .summary-item,
+body.dark-mode .catalog-card,
+body.dark-mode .modal-content,
+body.dark-mode .modal-header,
+body.dark-mode .modal-footer, 
+body.dark-mode .bottom-actions,
+body.dark-mode .dim-box,
+body.dark-mode .photo-thumb {
+    background-color: var(--bg-card);
+    border-color: var(--border);
+    color: var(--text-main);
+}
+
+body.dark-mode .catalog-card.active {
+    background-color: #1e3a8a;
+    border-color: var(--primary);
+}
+
+body.dark-mode .app-header {
+    background-color: var(--bg-card);
+    border-bottom: 1px solid var(--border);
+}
+
+/* Garder les badges lisibles */
+body.dark-mode .stat-pill,
+body.dark-mode .badge-price {
+    color: #1e293b; 
 }
 
 /* --- HEADER & NAV --- */
