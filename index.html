@@ -140,10 +140,26 @@
                     <span id="summary-total-preview" class="badge-price">0 €</span>
                 </div>
 
+                <div class="card" style="background: #F8FAFC; border-color: #E2E8F0;">
+                    <div class="section-title" style="margin-top:0; margin-bottom:1rem; font-size:0.9rem;">
+                        <i class="fas fa-ruler-combined"></i> Surfaces à peindre
+                    </div>
+                    <div id="surface-stats-container"></div>
+                </div>
+
                 <div class="card" style="margin-bottom: 1rem; background: #FFF7ED; border-color: #FFEDD5;">
                     <div class="form-group" style="margin-bottom:0;">
                         <label style="color:#C2410C;">Remise Globale (%)</label>
                         <input type="number" id="globalDiscountInput" placeholder="0" oninput="app.updateGlobalDiscount(this.value)" style="font-size:1.2rem; font-weight:bold; color:#C2410C; text-align:center;">
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                        <label for="acompte-checkbox" style="font-weight:bold; color:var(--text-main); display:flex; align-items:center; gap:10px;">
+                            <i class="fas fa-money-bill-wave" style="color:var(--primary);"></i> Demander un Acompte (30%)
+                        </label>
+                        <input type="checkbox" id="acompte-checkbox" onchange="app.toggleAcompte(this.checked)" style="width:20px; height:20px;">
                     </div>
                 </div>
 
@@ -258,6 +274,15 @@
                     <input type="text" id="catalogSearch" class="search-bar" placeholder="🔍 Rechercher (ex: Enduit, Peinture...)" oninput="app.renderCatalogInModal()">
                     
                     <div id="catalog-selection" class="catalog-grid"></div>
+
+                    <h4 class="section-title" style="margin-top:1.5rem">Photos de la pièce</h4>
+                    <div class="photo-upload-container">
+                        <label for="roomPhotoInput" class="btn btn-outline btn-full" style="border-style:dashed;">
+                            <i class="fas fa-camera"></i> Ajouter une photo
+                        </label>
+                        <input type="file" id="roomPhotoInput" accept="image/*" capture="environment" style="display:none;" onchange="app.handlePhotoUpload(this)">
+                    </div>
+                    <div id="room-photos-preview" class="photos-grid"></div>
                 </div>
 
                 <div class="modal-footer">
@@ -302,32 +327,5 @@
         });
     </script>
     <script src="script.js"></script>
-    
-    <style>
-        .login-container {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100vh;
-            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-            display: flex; justify-content: center; align-items: center;
-            z-index: 9999;
-        }
-        .login-box {
-            background: white; padding: 2rem; border-radius: 20px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; width: 90%; max-width: 350px;
-        }
-        .shake { animation: shake 0.5s; }
-        @keyframes shake {
-            0% { transform: translate(1px, 1px) rotate(0deg); }
-            10% { transform: translate(-1px, -2px) rotate(-1deg); }
-            20% { transform: translate(-3px, 0px) rotate(1deg); }
-            30% { transform: translate(3px, 2px) rotate(0deg); }
-            40% { transform: translate(1px, -1px) rotate(1deg); }
-            50% { transform: translate(-1px, 2px) rotate(-1deg); }
-            60% { transform: translate(-3px, 1px) rotate(0deg); }
-            70% { transform: translate(3px, 1px) rotate(-1deg); }
-            80% { transform: translate(-1px, -1px) rotate(1deg); }
-            90% { transform: translate(1px, 2px) rotate(0deg); }
-            100% { transform: translate(1px, -2px) rotate(-1deg); }
-        }
-    </style>
 </body>
 </html>

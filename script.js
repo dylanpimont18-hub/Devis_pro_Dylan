@@ -1,27 +1,20 @@
 // --- 1. DONNÉES PAR DÉFAUT (Tarifs 2025 avec Catégories) ---
 const defaultCatalog = [
-    // PRÉPARATION
     { id: 1, name: "Protection & Bachâge", price: 30, unit: "forfait", type: "unit", category: "Préparation" },
     { id: 2, name: "Lessivage / Égrenage", price: 6, unit: "m2", type: "mur", category: "Préparation" },
     { id: 9, name: "Dépose Ancien Sol", price: 12, unit: "m2", type: "sol", category: "Préparation" },
     { id: 12, name: "Déplacement Meubles", price: 40, unit: "forfait", type: "unit", category: "Préparation" },
-
-    // PEINTURE
     { id: 3, name: "Impression (Sous-couche)", price: 10, unit: "m2", type: "mur", category: "Peinture" },
     { id: 5, name: "Peinture Plafond (Mat)", price: 28, unit: "m2", type: "sol", category: "Peinture" },
     { id: 6, name: "Peinture Murs (Velours)", price: 22, unit: "m2", type: "mur", category: "Peinture" },
-    
-    // ENDUITS
     { id: 4, name: "Ratissage (Enduit 2 passes)", price: 24, unit: "m2", type: "mur", category: "Enduits" },
-
-    // MENUISERIES
     { id: 7, name: "Peinture Porte", price: 65, unit: "u", type: "unit", category: "Menuiseries" },
     { id: 8, name: "Peinture Radiateur", price: 45, unit: "u", type: "unit", category: "Menuiseries" },
-
-    // SOLS
     { id: 10, name: "Pose Parquet Flottant", price: 26, unit: "m2", type: "sol", category: "Sols" },
     { id: 11, name: "Pose Plinthes", price: 10, unit: "ml", type: "ml", category: "Sols" }
 ];
+
+let tempRoomPhotos = []; // Variable temporaire pour les photos
 
 // --- 2. APPLICATION LOGIQUE ---
 const app = {
@@ -30,7 +23,7 @@ const app = {
         quotes: JSON.parse(localStorage.getItem('painter_history')) || [],
         profile: JSON.parse(localStorage.getItem('painter_profile')) || { name: "", phone: "", email: "", details: "" }
     },
-    currentQuote: { id: null, client: "", clientPhone: "", address: "", tva: 10, rooms: [], discount: 0, date: null },
+    currentQuote: { id: null, client: "", clientPhone: "", address: "", tva: 10, rooms: [], discount: 0, showDownPayment: false, date: null },
     editingRoomIndex: null,
     editingCatalogId: null,
 
@@ -64,12 +57,9 @@ const app = {
         window.scrollTo(0,0);
     },
 
-    // --- UTILITAIRE FORMATAGE TELEPHONE ---
     formatPhone(tel) {
         if(!tel) return "";
-        // Ne garde que les chiffres
         const digits = tel.replace(/\D/g, '');
-        // Groupe par 2 chiffres
         return digits.match(/.{1,2}/g)?.join(' ') || tel;
     },
 
@@ -92,11 +82,12 @@ const app = {
     },
 
     startNewQuote() {
-        this.currentQuote = { id: null, client: "", clientPhone: "", address: "", tva: 10, rooms: [], discount: 0, date: null };
+        this.currentQuote = { id: null, client: "", clientPhone: "", address: "", tva: 10, rooms: [], discount: 0, showDownPayment: false, date: null };
         document.getElementById('clientName').value = "";
         document.getElementById('clientPhone').value = "";
         document.getElementById('clientAddress').value = "";
         document.getElementById('rooms-list').innerHTML = "";
+        document.getElementById('acompte-checkbox').checked = false;
         
         const tvaDefault = document.querySelector('input[name="tva"][value="10"]');
         if(tvaDefault) tvaDefault.checked = true;
@@ -164,11 +155,60 @@ const app = {
         this.nav('rooms');
     },
 
+    toggleAcompte(isChecked) {
+        this.currentQuote.showDownPayment = isChecked;
+    },
+
+    // --- CALCULS SURFACES ---
+    getSurfaceTotals() {
+        let totalWalls = 0;
+        let totalCeiling = 0; 
+        
+        this.currentQuote.rooms.forEach(room => {
+            const L = parseFloat(room.dims.L) || 0;
+            const l = parseFloat(room.dims.l) || 0;
+            const H = parseFloat(room.dims.H) || 0;
+            
+            totalCeiling += (L * l);
+            totalWalls += ((L + l) * 2 * H);
+        });
+        return { walls: totalWalls, ceiling: totalCeiling };
+    },
+
+    renderSurfaceSummary() {
+        const t = this.getSurfaceTotals();
+        const container = document.getElementById('surface-stats-container');
+        if(!container) return;
+
+        // Estimation : 1L couvre environ 12m² (monocouche)
+        const paintWalls = (t.walls / 12).toFixed(1);
+        const paintCeiling = (t.ceiling / 12).toFixed(1);
+
+        container.innerHTML = `
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; text-align:center;">
+                <div style="background:white; padding:10px; border-radius:8px; border:1px solid #E2E8F0;">
+                    <div style="font-size:0.7rem; color:#64748B; font-weight:bold;">PLAFOND / SOL</div>
+                    <div style="font-size:1.2rem; color:#2563EB; font-weight:800;">${t.ceiling.toFixed(2)} m²</div>
+                    <div style="font-size:0.7rem; color:#94A3B8; margin-top:4px;">~${paintCeiling} L peinture</div>
+                </div>
+                <div style="background:white; padding:10px; border-radius:8px; border:1px solid #E2E8F0;">
+                    <div style="font-size:0.7rem; color:#C2410C; font-weight:bold;">MURS</div>
+                    <div style="font-size:1.2rem; color:#EA580C; font-weight:800;">${t.walls.toFixed(2)} m²</div>
+                    <div style="font-size:0.7rem; color:#94A3B8; margin-top:4px;">~${paintWalls} L peinture</div>
+                </div>
+            </div>
+        `;
+    },
+
     goToSummary() {
         if(this.currentQuote.rooms.length === 0) return this.toast("Ajoutez au moins une pièce.", "info");
         document.getElementById('globalDiscountInput').value = this.currentQuote.discount || "";
+        
+        document.getElementById('acompte-checkbox').checked = this.currentQuote.showDownPayment || false;
+
         this.renderSummaryList();
         this.updateSummaryTotals();
+        this.renderSurfaceSummary(); 
         this.nav('summary');
     },
 
@@ -235,6 +275,51 @@ const app = {
         if(el) el.innerText = `${t.ttc.toFixed(2)} €`;
     },
 
+    // --- GESTION PHOTOS ---
+    compressImage(file, callback) {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = (event) => {
+            const img = new Image();
+            img.src = event.target.result;
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                const maxWidth = 800; 
+                const scale = maxWidth / img.width;
+                const finalScale = (scale < 1) ? scale : 1;
+                canvas.width = img.width * finalScale;
+                canvas.height = img.height * finalScale;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                callback(canvas.toDataURL('image/jpeg', 0.6));
+            };
+        };
+    },
+
+    handlePhotoUpload(input) {
+        if (input.files && input.files[0]) {
+            this.compressImage(input.files[0], (base64Img) => {
+                tempRoomPhotos.push(base64Img);
+                this.renderPhotoPreview();
+                input.value = "";
+            });
+        }
+    },
+
+    removePhoto(index) {
+        tempRoomPhotos.splice(index, 1);
+        this.renderPhotoPreview();
+    },
+
+    renderPhotoPreview() {
+        const div = document.getElementById('room-photos-preview');
+        div.innerHTML = tempRoomPhotos.map((img, i) => `
+            <div class="photo-thumb" style="background-image:url('${img}')">
+                <button onclick="app.removePhoto(${i})" class="btn-remove-photo"><i class="fas fa-times"></i></button>
+            </div>
+        `).join('');
+    },
+
     openRoomModal(index = null) {
         this.editingRoomIndex = index;
         const modal = document.getElementById('modal-room');
@@ -242,6 +327,8 @@ const app = {
         document.getElementById('modal-title').innerText = (index === null) ? "Nouvelle Pièce" : "Modifier Pièce";
         document.getElementById('catalogSearch').value = "";
         this.renderCatalogInModal();
+        tempRoomPhotos = []; 
+
         if (index === null) {
             document.getElementById('roomNameInput').value = "";
             ['dimL','diml'].forEach(id => document.getElementById(id).value = "");
@@ -255,6 +342,9 @@ const app = {
             document.getElementById('diml').value = room.dims.l;
             document.getElementById('dimH').value = room.dims.H;
             document.getElementById('qualityCoeff').value = room.coeff;
+            
+            if(room.photos) tempRoomPhotos = [...room.photos];
+            
             this.calcSurf();
             room.items.forEach(savedItem => {
                 const card = document.getElementById(`card-${savedItem.id}`);
@@ -266,6 +356,7 @@ const app = {
                 }
             });
         }
+        this.renderPhotoPreview();
     },
 
     closeRoomModal() { document.getElementById('modal-room').classList.add('hidden'); },
@@ -421,7 +512,8 @@ const app = {
             rawName: rawName,
             dims: { L: document.getElementById('dimL').value, l: document.getElementById('diml').value, H: document.getElementById('dimH').value },
             coeff: coeff,
-            items: items
+            items: items,
+            photos: [...tempRoomPhotos] // Sauvegarde des photos
         };
         if(this.editingRoomIndex !== null) this.currentQuote.rooms[this.editingRoomIndex] = roomData;
         else this.currentQuote.rooms.push(roomData);
@@ -496,6 +588,7 @@ const app = {
             tva: this.currentQuote.tva,
             rooms: this.currentQuote.rooms,
             discount: t.discountPercent,
+            showDownPayment: this.currentQuote.showDownPayment,
             price: t.ttc.toFixed(2),
             date: this.currentQuote.date || new Date().toLocaleDateString()
         };
@@ -510,12 +603,10 @@ const app = {
         localStorage.setItem('painter_history', JSON.stringify(this.data.quotes));
         this.renderHistory();
         this.currentQuote = quoteToSave;
-        
-        // AU LIEU D'AFFICHER DU TEXTE, ON GENERE LE PDF POUR PREVISUALISATION
         this.previewPDF();
     },
 
-    // --- GÉNÉRATION PDF (PARTAGÉE ENTRE PREVIEW ET DOWNLOAD) ---
+    // --- PDF GENERATION UPDATED ---
     createPDFDoc() {
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF();
@@ -539,7 +630,6 @@ const app = {
         doc.setTextColor(255, 255, 255);
         doc.setFontSize(14); doc.text(p.name || "VOTRE ENTREPRISE", 120, 20);
         doc.setFontSize(10); 
-        // FORMATAGE TÉLÉPHONE ENTREPRISE
         doc.text(this.formatPhone(p.phone) || "", 120, 26); 
         doc.text(p.email || "", 120, 31);
 
@@ -549,7 +639,6 @@ const app = {
         doc.setFont("helvetica", "normal"); doc.setFontSize(10); 
         doc.text(this.currentQuote.address || "", 20, 72);
         
-        // FORMATAGE TÉLÉPHONE CLIENT
         if(this.currentQuote.clientPhone) {
             doc.text("Tél: " + this.formatPhone(this.currentQuote.clientPhone), 20, 78);
         }
@@ -559,13 +648,33 @@ const app = {
 
         let y = 90;
         this.currentQuote.rooms.forEach(room => {
-            if(y > 240) { doc.addPage(); y = 20; }
+            if(y > 230) { doc.addPage(); y = 20; }
             doc.setFillColor(241, 245, 249); doc.rect(20, y-6, 170, 8, 'F');
             doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(30, 41, 59);
             doc.text(room.name.toUpperCase(), 22, y);
             y += 8;
-            doc.setFont("helvetica", "normal");
+
+            // --- GESTION PHOTOS ---
+            if(room.photos && room.photos.length > 0) {
+                const imgW = 30; 
+                const imgH = 20;
+                let xPhoto = 22;
+                if(y + imgH > 270) { doc.addPage(); y = 20; }
+
+                room.photos.forEach(photoBase64 => {
+                    if(xPhoto + imgW > 190) return; 
+                    try {
+                        doc.addImage(photoBase64, 'JPEG', xPhoto, y, imgW, imgH);
+                        doc.setDrawColor(200); doc.rect(xPhoto, y, imgW, imgH); 
+                        xPhoto += imgW + 2;
+                    } catch(e) { console.error("Err img", e); }
+                });
+                y += imgH + 5;
+            }
+
+            doc.setFont("helvetica", "normal"); doc.setTextColor(0,0,0);
             room.items.forEach(item => {
+                if(y > 270) { doc.addPage(); y = 20; }
                 doc.text(item.name, 25, y+2);
                 doc.setFontSize(10); 
                 if(item.isGift) {
@@ -577,6 +686,7 @@ const app = {
                     if(item.discountPercent > 0) {
                         doc.setFontSize(8); doc.setTextColor(200, 50, 50);
                         doc.text(`(Remise -${item.discountPercent}%)`, 160, y+2, null, null, "right");
+                        doc.setFontSize(10); doc.setTextColor(0,0,0);
                     }
                 }
                 y += 6;
@@ -587,32 +697,6 @@ const app = {
         y += 10;
         if(y > 220) { doc.addPage(); y = 20; }
         doc.setDrawColor(200,200,200); doc.setLineWidth(0.5); doc.line(20, y, 190, y); y += 10;
-        doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(0,0,0);
-        doc.text("RÉCAPITULATIF DES PRESTATIONS", 20, y);
-        y += 8;
-
-        const summary = {};
-        this.currentQuote.rooms.forEach(r => {
-            r.items.forEach(i => {
-                if(!summary[i.name]) summary[i.name] = { qty: 0, unit: i.unit, total: 0 };
-                summary[i.name].qty += i.qty;
-                if(!i.isGift) summary[i.name].total += i.total;
-            });
-        });
-
-        doc.setFontSize(9); doc.setFont("helvetica", "normal");
-        Object.entries(summary).forEach(([name, data]) => {
-            if(y > 250) { doc.addPage(); y = 20; }
-            doc.text(name, 20, y);
-            doc.setTextColor(100,100,100);
-            doc.text(`${data.qty.toFixed(1)} ${data.unit}`, 140, y, null, null, "right");
-            doc.setTextColor(0,0,0);
-            doc.text(`${data.total.toFixed(2)} E`, 190, y, null, null, "right");
-            doc.setDrawColor(240,240,240); doc.line(20, y+2, 190, y+2); y += 6;
-        });
-
-        y += 10; 
-        if(y > 240) { doc.addPage(); y = 20; }
         
         const printTotalLine = (l, v, b = false, c = [0,0,0]) => {
             doc.setTextColor(c[0], c[1], c[2]); doc.setFont("helvetica", b ? "bold" : "normal");
@@ -622,19 +706,27 @@ const app = {
         
         printTotalLine("Total Brut HT", totalHT.toFixed(2));
         if (discountPercent > 0) printTotalLine(`Remise Globale (${discountPercent}%)`, `-${discountAmount.toFixed(2)}`, false, [220, 38, 38]);
+        if(this.currentQuote.tva > 0) printTotalLine(`TVA (${this.currentQuote.tva}%)`, tvaAmount.toFixed(2));
         
-        if(this.currentQuote.tva > 0) {
-            printTotalLine(`TVA (${this.currentQuote.tva}%)`, tvaAmount.toFixed(2));
-            y += 4; doc.setFillColor(37, 99, 235); doc.rect(130, y-6, 60, 10, 'F');
-            doc.setTextColor(255, 255, 255); doc.setFontSize(12); doc.setFont("helvetica", "bold");
-            doc.text(`NET À PAYER : ${ttc.toFixed(2)} E`, 185, y+1, null, null, "right");
+        y += 4; doc.setFillColor(37, 99, 235); doc.rect(130, y-6, 60, 10, 'F');
+        doc.setTextColor(255, 255, 255); doc.setFontSize(12); doc.setFont("helvetica", "bold");
+        doc.text(`NET À PAYER : ${ttc.toFixed(2)} E`, 185, y+1, null, null, "right");
+
+        // --- ACOMPTE ---
+        if(this.currentQuote.showDownPayment) {
+            y += 12;
+            const acompte = ttc * 0.30;
+            const reste = ttc - acompte;
+            doc.setTextColor(0,0,0); doc.setFontSize(10); doc.setFont("helvetica", "normal");
+            doc.text(`Acompte à la signature (30%) : ${acompte.toFixed(2)} E`, 190, y, null, null, "right");
+            y += 5;
+            doc.setFont("helvetica", "bold");
+            doc.text(`Reste à payer fin de chantier : ${reste.toFixed(2)} E`, 190, y, null, null, "right");
         } else {
-            y += 4; doc.setFillColor(37, 99, 235); doc.rect(130, y-6, 60, 10, 'F');
-            doc.setTextColor(255, 255, 255); doc.setFontSize(12); doc.setFont("helvetica", "bold");
-            doc.text(`NET À PAYER : ${ttc.toFixed(2)} E`, 185, y+1, null, null, "right");
-            
-            doc.setTextColor(150, 150, 150); doc.setFontSize(8); doc.setFont("helvetica", "normal");
-            doc.text("TVA non applicable, art. 293 B du CGI", 190, y+8, null, null, "right");
+            if(this.currentQuote.tva === 0) {
+                 doc.setTextColor(150, 150, 150); doc.setFontSize(8); doc.setFont("helvetica", "normal");
+                 doc.text("TVA non applicable, art. 293 B du CGI", 190, y+8, null, null, "right");
+            }
         }
         
         doc.setTextColor(150, 150, 150); doc.setFontSize(8); doc.setFont("helvetica", "normal");
@@ -646,7 +738,7 @@ const app = {
 
     previewPDF() {
         const doc = this.createPDFDoc();
-        const pdfData = doc.output('bloburl'); // Crée une URL locale pour le PDF
+        const pdfData = doc.output('bloburl'); 
         document.getElementById('pdf-preview-frame').src = pdfData;
         this.nav('pdf');
     },
@@ -656,7 +748,6 @@ const app = {
         doc.save(`Devis_${this.currentQuote.client.replace(/[^a-z0-9]/gi, '_')}.pdf`);
     },
 
-    // (Reste inchangé)
     renderCatalogList() {
         const div = document.getElementById('settings-catalog-list');
         if(!div) return;

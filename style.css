@@ -68,7 +68,7 @@ body {
 
 .main-nav button:hover { background-color: #EFF6FF; color: var(--primary); }
 .main-nav button.active { background-color: #EFF6FF; color: var(--primary); }
-.nav-label { display: none; } /* Caché sur mobile */
+.nav-label { display: none; } 
 
 /* --- LAYOUT --- */
 main { 
@@ -80,9 +80,9 @@ main {
 
 .view { 
     display: none; 
-    max-width: 900px; /* Largeur max pour PC */
+    max-width: 900px; 
     margin: 0 auto; 
-    padding-bottom: 100px; /* Espace pour footer mobile */
+    padding-bottom: 100px; 
     animation: fadeIn 0.3s ease; 
 }
 .view.active { display: block; }
@@ -148,10 +148,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); backgr
 }
 .list-item:hover { transform: translateY(-2px); border-color: var(--primary); }
 
-.item-content strong { display: block; color: var(--text-main); font-size: 1.05rem; margin-bottom: 0.2rem; }
-.item-content small { color: var(--text-light); }
-
-/* Bottom Actions (Mobile stick to bottom, Desktop normal) */
+/* Bottom Actions */
 .bottom-actions {
     position: fixed; bottom: 0; left: 0; right: 0;
     background: white; padding: 1rem; border-top: 1px solid var(--border);
@@ -208,7 +205,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); backgr
 .catalog-controls { display: none; margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed #CBD5E1; }
 .catalog-card.active .catalog-controls { display: flex; flex-direction: column; gap: 0.8rem; }
 
-/* Edit Mode Input Styles */
 .edit-row { display: flex; gap: 0.5rem; align-items: center; width: 100%; }
 .edit-row input { padding: 0.5rem; font-size: 0.9rem; }
 
@@ -236,9 +232,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); backgr
     .radio-title { font-size: 1.3rem; }
 }
 
-/* --- AJOUTS UX & AVANCÉS --- */
-
-/* Notifications Toast (Remplace les alertes) */
+/* --- TOAST & UTILS --- */
 #toast-container {
     position: fixed; bottom: 20px; right: 20px; z-index: 2000;
     display: flex; flex-direction: column; gap: 10px;
@@ -248,11 +242,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); backgr
     box-shadow: 0 4px 12px rgba(0,0,0,0.15); animation: slideIn 0.3s ease;
     display: flex; align-items: center; gap: 10px; font-weight: 500;
 }
-.toast.success { background: #10B981; } /* Vert */
-.toast.info { background: #3B82F6; }    /* Bleu */
+.toast.success { background: #10B981; }
+.toast.info { background: #3B82F6; }
 @keyframes slideIn { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
-/* Barre de recherche dans la modale */
 .search-bar {
     width: 100%; padding: 12px; margin-bottom: 15px;
     border: 2px solid #E2E8F0; border-radius: 10px; font-size: 1rem;
@@ -260,9 +253,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); backgr
 }
 .search-bar:focus { border-color: var(--primary); outline: none; background: white; }
 
-/* En-têtes de catégories dans le catalogue */
 .cat-header {
-    grid-column: 1 / -1; /* Prend toute la largeur */
+    grid-column: 1 / -1; 
     margin-top: 1.5rem; margin-bottom: 0.5rem;
     font-size: 0.85rem; font-weight: 800; color: var(--primary);
     text-transform: uppercase; letter-spacing: 1px;
@@ -270,10 +262,49 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); backgr
 }
 .cat-header:first-child { margin-top: 0; }
 
-/* --- CORRECTIF SCROLL --- */
 #app-content {
     height: 100%;
     flex-direction: column;
     overflow: hidden;
-    /* Note: le display: flex est géré par le JS lors de la connexion */
+}
+
+/* --- PHOTOS STYLES --- */
+.photos-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.photo-thumb {
+    width: 100%;
+    aspect-ratio: 1;
+    background-size: cover;
+    background-position: center;
+    border-radius: 8px;
+    border: 2px solid #E2E8F0;
+    position: relative;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.btn-remove-photo {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    background: #EF4444;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    font-size: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.photo-upload-container {
+    margin-top: 0.5rem;
 }
